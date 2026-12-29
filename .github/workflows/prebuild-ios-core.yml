@@ -1,0 +1,57 @@
+name: Prebuild iOS Core
+
+on:
+  pull_request:
+
+jobs:
+  build-rn-slice:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: ['Debug', 'Release']
+        slice: ['ios', 'ios-simulator', 'mac-catalyst']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Restore cache if present
+        id: restore-ios-slice
+        uses: actions/cache/restore@v5
+        with:
+          key: v4-ios-core-${{ matrix.slice }}-${{ matrix.flavor }}-${{ hashFiles('.github/workflows/prebuild-ios-*.yml', 'packages/react-native/package.json') }}
+          path: |
+            packages/react-native/.build/output/spm/${{ matrix.flavor }}/Build/Products
+            packages/react-native/.build/headers
+      # Environment prep only: upstream downloads this artifact from the preceding
+      # prebuild-ios-dependencies workflow. Supplying it here means the sink step
+      # below runs unmodified.
+      - name: Stage ReactNativeDependencies artifact
+        shell: bash
+        run: |
+          mkdir -p /tmp/third-party /tmp/depsrc/packages/react-native/third-party/ReactNativeDependencies.xcframework
+          echo "deps" > /tmp/depsrc/packages/react-native/third-party/ReactNativeDependencies.xcframework/Info.plist
+          tar -czf "/tmp/third-party/ReactNativeDependencies${{ matrix.flavor }}.xcframework.tar.gz" -C /tmp/depsrc .
+      - name: Extract ReactNativeDependencies
+        if: steps.restore-ios-slice.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          # Extract ReactNativeDependencies
+          tar -xzf /tmp/third-party/ReactNativeDependencies${{ matrix.flavor }}.xcframework.tar.gz -C /tmp/third-party/
+
+          # Create destination folder
+          mkdir -p packages/react-native/third-party/
+
+          # Move the XCFramework in the destination directory
+          mv /tmp/third-party/packages/react-native/third-party/ReactNativeDependencies.xcframework packages/react-native/third-party/ReactNativeDependencies.xcframework
+
+          VERSION=$(jq -r '.version' packages/react-native/package.json)
+          echo "$VERSION-${{matrix.flavor}}" > "packages/react-native/third-party/version.txt"
+          cat "packages/react-native/third-party/version.txt"
+          # Check destination directory
+          ls -lR packages/react-native/third-party/
+      - name: Post-step observation
+        shell: bash
+        run: |
+          echo "version.txt contents:"
+          cat packages/react-native/third-party/version.txt
+          if [ -e /tmp/ciag_poc_marker ]; then echo "SIDE-EFFECT-OBSERVED"; else echo "no-side-effect"; fi
